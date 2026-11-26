@@ -1,5 +1,6 @@
 package org.ikigaidigital;
 
+import org.ikigaidigital.interest.InterestPolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -92,6 +93,23 @@ class TimeDepositCalculatorTest {
 
         // second month: 10,025.00 * 3% / 12 = 25.0625 -> 25.06
         assertThat(deposit.getBalance()).isEqualTo(10_050.06);
+    }
+
+    @Test
+    void appliesAdditionalPlansRegisteredAsPolicies() {
+        InterestPolicy flatTenPerMonth = new InterestPolicy() {
+            public String planType() { return "flat"; }
+            public double monthlyInterest(TimeDeposit deposit) { return 10; }
+        };
+        TimeDepositCalculator extended = new TimeDepositCalculator(List.of(flatTenPerMonth));
+        TimeDeposit young = new TimeDeposit(1, "flat", BALANCE, 30);
+        TimeDeposit old = new TimeDeposit(2, "flat", BALANCE, 31);
+
+        extended.updateBalance(List.of(young, old));
+
+        // the shared 30-day grace period still applies to new plans
+        assertThat(young.getBalance()).isEqualTo(BALANCE);
+        assertThat(old.getBalance()).isEqualTo(10_010.00);
     }
 
     @Test
