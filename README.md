@@ -1,3 +1,7 @@
+> **Solution:** Java / Spring Boot, in [`java/`](java/). See [`java/README.md`](java/README.md) for how to run
+> it, how to trigger the endpoints through Swagger, and the design decisions and assumptions.
+> The AI setup is described in [`AI_USAGE.md`](AI_USAGE.md) and [`CLAUDE.md`](CLAUDE.md).
+
 # Time Deposit Refactoring Kata - Take-Home Assignment
 
 ## XA Bank Time Deposit
