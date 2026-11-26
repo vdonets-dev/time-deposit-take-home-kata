@@ -1,6 +1,11 @@
 spring:
   application:
     name: time-deposit
+  threads:
+    # Java 21: requests run on virtual threads, so a request blocked on a JDBC call
+    # does not hold an OS thread. The connection pool still limits concurrent queries.
+    virtual:
+      enabled: true
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/time_deposits}
     username: ${DATABASE_USERNAME:postgres}

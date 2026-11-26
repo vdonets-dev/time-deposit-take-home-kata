@@ -49,8 +49,8 @@ class TimeDepositServiceTest {
         List<TimeDepositWithWithdrawals> result = service.getAllTimeDeposits();
 
         assertThat(result).extracting(item -> item.deposit().getId()).containsExactly(1, 2);
-        assertThat(result.get(0).withdrawals()).containsExactly(first, second);
-        assertThat(result.get(1).withdrawals()).isEmpty();
+        assertThat(result.getFirst().withdrawals()).containsExactly(first, second);
+        assertThat(result.getLast().withdrawals()).isEmpty();
     }
 
     /** Stores copies, like a database would, so the test only sees what was explicitly saved. */

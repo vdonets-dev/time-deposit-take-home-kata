@@ -40,19 +40,16 @@ public class TimeDepositCalculator {
     }
 
     public void updateBalance(List<TimeDeposit> xs) {
-        for (TimeDeposit deposit : xs) {
-            double interest = roundToCents(monthlyInterest(deposit));
-            deposit.setBalance(deposit.getBalance() + interest);
-        }
+        xs.forEach(deposit -> deposit.setBalance(deposit.getBalance() + roundToCents(monthlyInterest(deposit))));
     }
 
     private double monthlyInterest(TimeDeposit deposit) {
-        if (deposit.getDays() <= GRACE_PERIOD_DAYS) {
-            return 0;
-        }
-        InterestPolicy policy = policiesByPlanType.get(deposit.getPlanType());
-        // unknown plan types earn no interest, as in the original implementation
-        return policy == null ? 0 : policy.monthlyInterest(deposit);
+        return switch (policiesByPlanType.get(deposit.getPlanType())) {
+            // unknown plan types earn no interest, as in the original implementation
+            case null -> 0;
+            case InterestPolicy policy when deposit.getDays() <= GRACE_PERIOD_DAYS -> 0;
+            case InterestPolicy policy -> policy.monthlyInterest(deposit);
+        };
     }
 
     private static double roundToCents(double amount) {

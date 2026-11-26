@@ -39,6 +39,9 @@ the constraints of the kata and the way of working the agent must follow.
 
 ## Code style
 
+- Java 21. Use its features (pattern matching `switch`, records, sequenced collections, virtual
+  threads) where they make the code simpler. No preview features.
+- Prefer streams over index loops; keep side effects out of `map`/`filter`.
 - No emojis in code, comments, docs or commit messages.
 - Comments explain why (assumptions, constraints), not what the code does.
 - Money in new code uses `BigDecimal`; the database stores exact `NUMERIC(19,2)` cents.

@@ -1,12 +1,13 @@
 # XA Bank Time Deposit - Java solution
 
-Spring Boot 3.5 / Java 17, hexagonal architecture, contract-first OpenAPI, PostgreSQL with Flyway,
+Spring Boot 3.5 / Java 21, hexagonal architecture, contract-first OpenAPI, PostgreSQL with Flyway,
 Testcontainers.
 
 ## Running it
 
-Prerequisites: JDK 17 to 21 (developed and tested on 21) and a running Docker daemon. Nothing else is
-needed, because PostgreSQL runs in a Testcontainers-managed container.
+Prerequisites: JDK 21 (developed and tested on 21.0.1) and a running Docker daemon. Maven must run
+on that JDK; check with `./mvnw -v`. Nothing else is needed, because PostgreSQL runs in a
+Testcontainers-managed container.
 
 ```bash
 cd java
@@ -80,6 +81,12 @@ so a violation fails the build instead of relying on review.
 3. **Build the API around the domain**, one layer per commit (see `git log`).
 
 ## Assumptions and decisions
+
+- **Java 21** (the brief asks for at least 17). Its features are used where they make the code simpler:
+  a `switch` with `case null` and a guarded pattern (`when`) chooses the interest rule in
+  `TimeDepositCalculator`; HTTP requests run on virtual threads; tests use `getFirst()`/`getLast()`
+  from sequenced collections. Loops are written as streams. Preview features (string templates,
+  unnamed variables) are not used.
 
 - **Behaviour is preserved exactly**, including the parts I would question in production code:
   - Balances stay `double` because `TimeDeposit` must not change. New code uses `BigDecimal`
