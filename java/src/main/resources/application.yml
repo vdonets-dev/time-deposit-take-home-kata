@@ -5,3 +5,9 @@ spring:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/time_deposits}
     username: ${DATABASE_USERNAME:postgres}
     password: ${DATABASE_PASSWORD:postgres}
+
+springdoc:
+  swagger-ui:
+    # contract-first: Swagger UI shows the hand-written contract (static/openapi.yaml)
+    # rather than the document springdoc generates from the code
+    url: /openapi.yaml

@@ -1,0 +1,71 @@
+openapi: 3.0.3
+info:
+  title: XA Bank Time Deposit API
+  version: 1.0.0
+  description: Lists time deposits and applies monthly interest to their balances.
+tags:
+  - name: TimeDeposits
+paths:
+  /time-deposits:
+    get:
+      tags: [TimeDeposits]
+      operationId: getAllTimeDeposits
+      summary: List all time deposits with their withdrawals
+      responses:
+        '200':
+          description: All time deposits ordered by id
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TimeDeposit'
+  /time-deposits/balance-updates:
+    post:
+      tags: [TimeDeposits]
+      operationId: updateAllBalances
+      summary: Apply one month of interest to the balance of every time deposit
+      description: >
+        Not idempotent: every call applies another month of interest, which is why
+        this is a POST rather than a PUT.
+      responses:
+        '204':
+          description: All balances were updated
+components:
+  schemas:
+    TimeDeposit:
+      type: object
+      required: [id, planType, balance, days, withdrawals]
+      properties:
+        id:
+          type: integer
+          example: 1
+        planType:
+          type: string
+          description: One of basic, student or premium. Other plan types earn no interest.
+          example: basic
+        balance:
+          type: number
+          example: 10000.00
+        days:
+          type: integer
+          description: Age of the deposit in days
+          example: 45
+        withdrawals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Withdrawal'
+    Withdrawal:
+      type: object
+      required: [id, amount, date]
+      properties:
+        id:
+          type: integer
+          example: 1
+        amount:
+          type: number
+          example: 250.00
+        date:
+          type: string
+          format: date
+          example: '2026-10-01'
