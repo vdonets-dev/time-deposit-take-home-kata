@@ -43,11 +43,6 @@ public class TimeDepositCalculator {
     deposits.forEach(this::applyMonthlyInterest);
   }
 
-  private void applyMonthlyInterest(TimeDeposit deposit) {
-    BigDecimal interest = calculateMonthlyInterest(deposit);
-    deposit.setBalance(deposit.getBalance() + interest.doubleValue());
-  }
-
   /** Returns the monthly interest rounded to cents using the original calculation. */
   public BigDecimal calculateMonthlyInterest(TimeDeposit deposit) {
     String planType = deposit.getPlanType();
@@ -62,6 +57,11 @@ public class TimeDepositCalculator {
     }
     return new BigDecimal(policy.calculateMonthlyInterest(deposit))
         .setScale(CENT_SCALE, RoundingMode.HALF_UP);
+  }
+
+  private void applyMonthlyInterest(TimeDeposit deposit) {
+    BigDecimal interest = calculateMonthlyInterest(deposit);
+    deposit.setBalance(deposit.getBalance() + interest.doubleValue());
   }
 
   private static InterestPolicy rejectDuplicatePlanType(
