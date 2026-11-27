@@ -30,8 +30,9 @@ routes.
 
 ## Design and assumptions
 
-The web and JDBC adapters depend on application ports. The application service coordinates
-transactions and the calculator. Interest policies contain the plan rules, allowing another plan
+The web and JDBC adapters depend on application ports. Separate application services handle
+reading deposits and updating balances. The update service coordinates transactions and the
+calculator. Interest policies contain the plan rules, allowing another plan
 to be registered without changing existing rules. `TimeDeposit` and `TimeDepositCalculator`
 retain their original packages and public signatures.
 
