@@ -21,14 +21,7 @@ class GetTimeDepositsServiceTest {
     Withdrawal first = new Withdrawal(10, 1, new BigDecimal("100.00"), LocalDate.of(2026, 10, 1));
     Withdrawal second = new Withdrawal(11, 1, new BigDecimal("100.00"), LocalDate.of(2026, 10, 1));
     List<Withdrawal> withdrawals = List.of(first, second);
-    WithdrawalRepository repository =
-        (firstId, lastId) ->
-            withdrawals.stream()
-                .filter(
-                    withdrawal ->
-                        withdrawal.timeDepositId() >= firstId
-                            && withdrawal.timeDepositId() <= lastId)
-                .toList();
+    WithdrawalRepository repository = () -> withdrawals;
     GetTimeDepositsService service = new GetTimeDepositsService(timeDeposits, repository);
 
     List<TimeDepositWithWithdrawals> result = service.getAllTimeDeposits();

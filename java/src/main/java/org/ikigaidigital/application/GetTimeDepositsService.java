@@ -13,9 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Loads deposits with their withdrawals. */
 @Service
 @RequiredArgsConstructor
-@SuppressWarnings("checkstyle:MissingJavadocType")
 public class GetTimeDepositsService implements GetAllTimeDepositsUseCase {
 
   private final TimeDepositRepository timeDeposits;
@@ -31,20 +31,13 @@ public class GetTimeDepositsService implements GetAllTimeDepositsUseCase {
     if (deposits.isEmpty()) {
       return List.of();
     }
-    Map<Integer, List<Withdrawal>> withdrawalsByDepositId = findWithdrawalsByDepositId(deposits);
+    Map<Integer, List<Withdrawal>> withdrawalsByDepositId =
+        withdrawals.findAll().stream().collect(Collectors.groupingBy(Withdrawal::timeDepositId));
     return deposits.stream()
         .map(
             deposit ->
                 new TimeDepositWithWithdrawals(
                     deposit, withdrawalsByDepositId.getOrDefault(deposit.id(), List.of())))
         .toList();
-  }
-
-  private Map<Integer, List<Withdrawal>> findWithdrawalsByDepositId(
-      List<StoredTimeDeposit> deposits) {
-    return withdrawals
-        .findByTimeDepositIdBetween(deposits.getFirst().id(), deposits.getLast().id())
-        .stream()
-        .collect(Collectors.groupingBy(Withdrawal::timeDepositId));
   }
 }

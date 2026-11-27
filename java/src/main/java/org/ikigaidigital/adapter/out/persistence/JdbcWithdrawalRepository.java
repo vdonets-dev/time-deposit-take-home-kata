@@ -13,10 +13,9 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 class JdbcWithdrawalRepository implements WithdrawalRepository {
 
-  private static final String SELECT_WITHDRAWALS_OF_DEPOSIT_RANGE =
+  private static final String SELECT_WITHDRAWALS =
       """
       SELECT id, time_deposit_id, amount, date FROM withdrawals
-      WHERE time_deposit_id BETWEEN :firstId AND :lastId
       ORDER BY date, id\
       """;
 
@@ -31,12 +30,7 @@ class JdbcWithdrawalRepository implements WithdrawalRepository {
   private final JdbcClient jdbcClient;
 
   @Override
-  public List<Withdrawal> findByTimeDepositIdBetween(int firstId, int lastId) {
-    return jdbcClient
-        .sql(SELECT_WITHDRAWALS_OF_DEPOSIT_RANGE)
-        .param("firstId", firstId)
-        .param("lastId", lastId)
-        .query(WITHDRAWAL_ROW_MAPPER)
-        .list();
+  public List<Withdrawal> findAll() {
+    return jdbcClient.sql(SELECT_WITHDRAWALS).query(WITHDRAWAL_ROW_MAPPER).list();
   }
 }
