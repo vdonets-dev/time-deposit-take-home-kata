@@ -2,9 +2,8 @@ package org.ikigaidigital.adapter.out.persistence;
 
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.ikigaidigital.TimeDeposit;
 import org.ikigaidigital.application.port.out.TimeDepositRepository;
-import org.ikigaidigital.domain.Cents;
+import org.ikigaidigital.domain.StoredTimeDeposit;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -22,24 +21,24 @@ class JdbcTimeDepositRepository implements TimeDepositRepository {
   private static final String UPDATE_BALANCE =
       "UPDATE time_deposits SET balance = :balance WHERE id = :id";
 
-  private static final RowMapper<TimeDeposit> TIME_DEPOSIT_ROW_MAPPER =
+  private static final RowMapper<StoredTimeDeposit> TIME_DEPOSIT_ROW_MAPPER =
       (resultSet, rowNumber) ->
-          new TimeDeposit(
+          new StoredTimeDeposit(
               resultSet.getInt("id"),
               resultSet.getString("plan_type"),
-              resultSet.getBigDecimal("balance").doubleValue(),
+              resultSet.getBigDecimal("balance"),
               resultSet.getInt("days"));
 
   private final JdbcClient jdbcClient;
   private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
   @Override
-  public List<TimeDeposit> findAll() {
+  public List<StoredTimeDeposit> findAll() {
     return jdbcClient.sql(SELECT_DEPOSITS + " ORDER BY id").query(TIME_DEPOSIT_ROW_MAPPER).list();
   }
 
   @Override
-  public List<TimeDeposit> findPage(long offset, int limit) {
+  public List<StoredTimeDeposit> findPage(long offset, int limit) {
     return jdbcClient
         .sql(SELECT_DEPOSITS + " ORDER BY id LIMIT :limit OFFSET :offset")
         .param("limit", limit)
@@ -49,7 +48,7 @@ class JdbcTimeDepositRepository implements TimeDepositRepository {
   }
 
   @Override
-  public List<TimeDeposit> lockBatchAfter(int afterId, int limit) {
+  public List<StoredTimeDeposit> lockBatchAfter(long afterId, int limit) {
     // keyset pagination: an index seek on the primary key, however far into the table
     return jdbcClient
         .sql(SELECT_DEPOSITS + " WHERE id > :afterId ORDER BY id LIMIT :limit FOR UPDATE")
@@ -60,7 +59,7 @@ class JdbcTimeDepositRepository implements TimeDepositRepository {
   }
 
   @Override
-  public void saveBalances(List<TimeDeposit> deposits) {
+  public void saveBalances(List<StoredTimeDeposit> deposits) {
     namedParameterJdbcTemplate.batchUpdate(
         UPDATE_BALANCE,
         deposits.stream()
@@ -68,9 +67,9 @@ class JdbcTimeDepositRepository implements TimeDepositRepository {
             .toArray(SqlParameterSource[]::new));
   }
 
-  private static SqlParameterSource toBalanceParameters(TimeDeposit deposit) {
+  private static SqlParameterSource toBalanceParameters(StoredTimeDeposit deposit) {
     return new MapSqlParameterSource()
-        .addValue("balance", Cents.of(deposit.getBalance()))
-        .addValue("id", deposit.getId());
+        .addValue("balance", deposit.balance())
+        .addValue("id", deposit.id());
   }
 }

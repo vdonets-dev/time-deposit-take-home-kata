@@ -82,7 +82,8 @@ class TimeDepositCalculatorTest {
     // 12,345.67 * 3% / 12 = 30.864175 -> 30.86
     "student, 12345.67,   12376.53",
     // 6.00 * 3% / 12 = 0.015, held by a double as 0.01499999... -> 0.01. The original rounds the
-    // exact binary value, so a decimal half-cent rounds down here (Cents.of would give 0.02).
+    // exact binary value, so a decimal half-cent rounds down here (decimal half-up would give
+    // 0.02).
     "student, 6.00,       6.01",
   })
   void updateBalance_fractionalInterest_roundsHalfUpToCents(

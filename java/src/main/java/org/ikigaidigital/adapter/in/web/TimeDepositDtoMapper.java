@@ -1,11 +1,10 @@
 package org.ikigaidigital.adapter.in.web;
 
 import java.util.List;
-import org.ikigaidigital.TimeDeposit;
 import org.ikigaidigital.adapter.in.web.api.model.TimeDepositDto;
 import org.ikigaidigital.adapter.in.web.api.model.WithdrawalDto;
 import org.ikigaidigital.application.TimeDepositWithWithdrawals;
-import org.ikigaidigital.domain.Cents;
+import org.ikigaidigital.domain.StoredTimeDeposit;
 import org.ikigaidigital.domain.Withdrawal;
 
 /** Maps the application read model to the DTOs generated from the OpenAPI contract. */
@@ -14,12 +13,12 @@ final class TimeDepositDtoMapper {
   private TimeDepositDtoMapper() {}
 
   static TimeDepositDto toTimeDepositDto(TimeDepositWithWithdrawals depositWithWithdrawals) {
-    TimeDeposit deposit = depositWithWithdrawals.deposit();
+    StoredTimeDeposit deposit = depositWithWithdrawals.deposit();
     return new TimeDepositDto()
-        .id(deposit.getId())
-        .planType(deposit.getPlanType())
-        .balance(Cents.of(deposit.getBalance()))
-        .days(deposit.getDays())
+        .id(deposit.id())
+        .planType(deposit.planType())
+        .balance(deposit.balance())
+        .days(deposit.days())
         .withdrawals(toWithdrawalDtos(depositWithWithdrawals.withdrawals()));
   }
 

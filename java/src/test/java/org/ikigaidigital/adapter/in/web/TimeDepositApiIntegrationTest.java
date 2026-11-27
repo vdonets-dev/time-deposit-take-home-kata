@@ -2,11 +2,14 @@ package org.ikigaidigital.adapter.in.web;
 
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.ServletException;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -16,6 +19,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.Stream;
 import org.ikigaidigital.PostgresContainerConfiguration;
+import org.ikigaidigital.adapter.in.web.api.model.TimeDepositDto;
 import org.ikigaidigital.application.port.in.UpdateAllBalancesUseCase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -46,6 +51,8 @@ class TimeDepositApiIntegrationTest {
   private static final Duration LOCK_POLL_INTERVAL = Duration.ofMillis(20);
 
   @Autowired private MockMvc mockMvc;
+
+  @Autowired private ObjectMapper objectMapper;
 
   @Autowired private JdbcClient jdbcClient;
 
@@ -101,6 +108,80 @@ class TimeDepositApiIntegrationTest {
                     ]
                     """,
                     true));
+  }
+
+  @Test
+  void getAllTimeDeposits_largeBalance_returnsEveryStoredCent() throws Exception {
+    BigDecimal balance = new BigDecimal("100000000000000.01");
+    jdbcClient
+        .sql("UPDATE time_deposits SET balance = :balance WHERE id = 1")
+        .param("balance", balance)
+        .update();
+
+    byte[] json =
+        mockMvc
+            .perform(get(TIME_DEPOSITS).param("size", "1"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+
+    TimeDepositDto[] deposits = objectMapper.readValue(json, TimeDepositDto[].class);
+    assertThat(deposits).hasSize(1);
+    assertThat(deposits[0].getBalance()).isEqualByComparingTo(balance);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "basic, 1, 100000000000000.01, 100000000000000.01",
+    "basic, 31, 100000000000000.02, 100083333333333.35",
+    "student, 31, 6.00, 6.01"
+  })
+  void postBalanceUpdates_decimalBalance_preservesPrincipalAndCreditsRoundedInterest(
+      String plan, int days, BigDecimal openingBalance, BigDecimal expectedBalance)
+      throws Exception {
+    jdbcClient
+        .sql("UPDATE time_deposits SET plan_type=:plan, days=:days, balance=:balance WHERE id=1")
+        .param("plan", plan)
+        .param("days", days)
+        .param("balance", openingBalance)
+        .update();
+
+    mockMvc.perform(post(BALANCE_UPDATES)).andExpect(status().isNoContent());
+
+    assertThat(fetchStoredBalance(1)).isEqualByComparingTo(expectedBalance);
+  }
+
+  @Test
+  void postBalanceUpdates_minimumIntegerId_updatesFirstDeposit() throws Exception {
+    jdbcClient
+        .sql(
+            "INSERT INTO time_deposits (id, plan_type, days, balance) VALUES (:id, 'basic', 31,"
+                + " 10000)")
+        .param("id", Integer.MIN_VALUE)
+        .update();
+
+    mockMvc.perform(post(BALANCE_UPDATES)).andExpect(status().isNoContent());
+
+    assertThat(fetchStoredBalance(Integer.MIN_VALUE)).isEqualByComparingTo("10008.33");
+  }
+
+  @Test
+  void postBalanceUpdates_secondBatchOverflows_rollsBackEarlierBalances() {
+    // Deposit 3 is alone in the second batch. Adding its interest exceeds NUMERIC(19,2).
+    BigDecimal maximumBalance = new BigDecimal("99999999999999999.99");
+    jdbcClient
+        .sql("UPDATE time_deposits SET balance=:balance WHERE id=3")
+        .param("balance", maximumBalance)
+        .update();
+
+    assertThatThrownBy(() -> mockMvc.perform(post(BALANCE_UPDATES)))
+        .isInstanceOf(ServletException.class)
+        .hasCauseInstanceOf(DataIntegrityViolationException.class);
+
+    assertThat(fetchStoredBalance(1)).isEqualByComparingTo("10000.00");
+    assertThat(fetchStoredBalance(2)).isEqualByComparingTo("10000.00");
+    assertThat(fetchStoredBalance(3)).isEqualByComparingTo(maximumBalance);
   }
 
   /** Compares ids only (lenient JSON), so each case shows which deposits and withdrawals appear. */

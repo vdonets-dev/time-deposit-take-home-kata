@@ -70,7 +70,7 @@ org.ikigaidigital                      original public entry points
   TimeDeposit                          shared class, public API unchanged
   TimeDepositCalculator                updateBalance signature and behaviour unchanged
 org.ikigaidigital.domain               framework-free domain types
-  Withdrawal, Cents
+  Withdrawal, StoredTimeDeposit
   interest/
     InterestPolicy                     strategy: one rule per plan type
     Basic/Student/PremiumInterestPolicy  one self-contained class per plan
@@ -122,13 +122,14 @@ constructors and calls to `updateBalance(List<TimeDeposit>)`.
   Java records, which do what `@Value`/`@Data` would. `TimeDeposit` has no Lombok, so its API stays
   explicit.
 
-- **Behaviour is preserved exactly**, including the parts I would question in production code:
-  - Balances stay `double` because `TimeDeposit` must not change. New code uses `BigDecimal`
-    (withdrawal amounts, DTOs, the database), and the persistence adapter writes exact cents, so the
-    `double` only lives in memory during the calculation.
-  - Plan types are matched case-sensitively, and unknown plan types earn no interest without an
-    error.
-  - "Monthly interest" is the annual rate divided by 12, as in the original code.
+- **Money and compatibility.** The public calculator still adds a rounded interest credit to
+  the shared class's `Double` balance. PostgreSQL, the read model and the HTTP response carry
+  decimal balances. A stored deposit uses the same legacy formula and binary rounding for its
+  interest credit, then adds the credit directly to its original `BigDecimal` principal.
+  For example, a student balance of 6.00 earns 0.01. A deposit in its grace period retains
+  every stored cent, including balances beyond the cent precision of a double.
+- Plan types are case-sensitive. Unknown plan types earn zero. The original calculation treats
+  the listed rates as annual rates and divides by twelve for each monthly run.
 - **The 30-day grace period belongs to each policy.** The requirement says it applies "for any
   existing plans", so each of the three plans states it in its own eligibility rule (premium's
   45 days already covers it); a future plan decides for itself.
@@ -173,8 +174,8 @@ constructors and calls to `updateBalance(List<TimeDeposit>)`.
   hide exactly that.
 - **Demo data is a separate Flyway location** that only the `local` profile loads, so it never
   reaches a real database or the tests.
-- **Invalid input is not handled**, as the brief allows: a null plan type simply earns nothing, and
-  `page`/`size` are not validated (see below).
+- **Invalid input is not handled**, as the brief allows: the schema requires a plan type. The original public
+  calculator ignores a null plan type through day 30 and fails on it afterwards.
 - **Each run logs one line** with the number of deposits updated. An audit trail per deposit is
   listed below.
 - **Configuration fails fast.** `batch-size` must be at least 1 (0 would silently update nothing),

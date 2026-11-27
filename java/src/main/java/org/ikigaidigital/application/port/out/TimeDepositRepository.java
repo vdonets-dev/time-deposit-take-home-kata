@@ -1,20 +1,20 @@
 package org.ikigaidigital.application.port.out;
 
 import java.util.List;
-import org.ikigaidigital.TimeDeposit;
+import org.ikigaidigital.domain.StoredTimeDeposit;
 
 /** Outbound port: storage of time deposits. */
 public interface TimeDepositRepository {
 
   /** Returns all deposits ordered by id. */
-  List<TimeDeposit> findAll();
+  List<StoredTimeDeposit> findAll();
 
   /** Returns one page of deposits ordered by id. */
-  List<TimeDeposit> findPage(long offset, int limit);
+  List<StoredTimeDeposit> findPage(long offset, int limit);
 
   /** Returns the next deposits after {@code afterId} by id, locked until the transaction ends. */
-  List<TimeDeposit> lockBatchAfter(int afterId, int limit);
+  List<StoredTimeDeposit> lockBatchAfter(long afterId, int limit);
 
   /** Saves only the balances; the other fields never change. */
-  void saveBalances(List<TimeDeposit> deposits);
+  void saveBalances(List<StoredTimeDeposit> deposits);
 }

@@ -3,12 +3,10 @@ package org.ikigaidigital;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.ikigaidigital.domain.Cents;
 import org.ikigaidigital.domain.interest.InterestPolicy;
 import org.ikigaidigital.domain.interest.StandardInterestPolicies;
 
@@ -19,7 +17,8 @@ import org.ikigaidigital.domain.interest.StandardInterestPolicies;
  */
 public class TimeDepositCalculator {
 
-  private static final double NO_INTEREST = 0;
+  private static final int CENT_SCALE = 2;
+  private static final int GRACE_PERIOD_DAYS = 30;
 
   private final Map<String, InterestPolicy> policiesByPlanType;
 
@@ -30,7 +29,13 @@ public class TimeDepositCalculator {
 
   /** Deposits of a plan type without a policy earn nothing. */
   public TimeDepositCalculator(Collection<? extends InterestPolicy> policies) {
-    this.policiesByPlanType = indexByPlanType(policies);
+    this.policiesByPlanType =
+        policies.stream()
+            .collect(
+                Collectors.toUnmodifiableMap(
+                    InterestPolicy::planType,
+                    Function.identity(),
+                    TimeDepositCalculator::rejectDuplicatePlanType));
   }
 
   /** Changes the balances in place, as the original did. */
@@ -39,40 +44,30 @@ public class TimeDepositCalculator {
   }
 
   private void applyMonthlyInterest(TimeDeposit deposit) {
-    deposit.setBalance(deposit.getBalance() + roundToCents(calculateMonthlyInterest(deposit)));
+    BigDecimal interest = monthlyInterest(deposit);
+    deposit.setBalance(deposit.getBalance() + interest.doubleValue());
   }
 
-  private double calculateMonthlyInterest(TimeDeposit deposit) {
-    return switch (policiesByPlanType.get(deposit.getPlanType())) {
-      // unknown plan types earn no interest, as in the original implementation
-      case null -> NO_INTEREST;
-      case InterestPolicy policy -> policy.calculateMonthlyInterest(deposit);
-    };
-  }
-
-  /** A HashMap, because immutable maps throw on get(null) and a null plan type earns nothing. */
-  private static Map<String, InterestPolicy> indexByPlanType(
-      Collection<? extends InterestPolicy> policies) {
-    return policies.stream()
-        .collect(
-            Collectors.toMap(
-                InterestPolicy::planType,
-                Function.identity(),
-                TimeDepositCalculator::rejectDuplicatePlanType,
-                HashMap::new));
+  /** Rounded monthly credit, using the same plan rules for the public API and stored deposits. */
+  public BigDecimal monthlyInterest(TimeDeposit deposit) {
+    String planType = deposit.getPlanType();
+    // The original did not read the plan type during the grace period. After day 30
+    // a null type failed on lookup. The database requires a plan type.
+    if (planType == null && deposit.getDays() <= GRACE_PERIOD_DAYS) {
+      return BigDecimal.ZERO;
+    }
+    InterestPolicy policy = policiesByPlanType.get(planType);
+    if (policy == null) {
+      return BigDecimal.ZERO;
+    }
+    // Preserve the original binary half-cent rounding (e.g. student, 6.00 earns 0.01).
+    return new BigDecimal(policy.calculateMonthlyInterest(deposit))
+        .setScale(CENT_SCALE, RoundingMode.HALF_UP);
   }
 
   private static InterestPolicy rejectDuplicatePlanType(
       InterestPolicy first, InterestPolicy second) {
     throw new IllegalArgumentException(
         "More than one interest policy for plan " + first.planType());
-  }
-
-  /**
-   * Kept exactly as in the original: new BigDecimal(double) rounds the exact binary value, which
-   * can differ from Cents.of at a half cent. Changing it would change results.
-   */
-  private static double roundToCents(double amount) {
-    return new BigDecimal(amount).setScale(Cents.SCALE, RoundingMode.HALF_UP).doubleValue();
   }
 }

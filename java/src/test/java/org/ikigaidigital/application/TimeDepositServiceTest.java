@@ -9,10 +9,10 @@ import java.util.List;
 import java.util.TreeMap;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
-import org.ikigaidigital.TimeDeposit;
 import org.ikigaidigital.TimeDepositCalculator;
 import org.ikigaidigital.application.port.out.TimeDepositRepository;
 import org.ikigaidigital.application.port.out.WithdrawalRepository;
+import org.ikigaidigital.domain.StoredTimeDeposit;
 import org.ikigaidigital.domain.Withdrawal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,9 +25,9 @@ class TimeDepositServiceTest {
 
   private static final int BATCH_SIZE = 2;
   private static final int DEPOSIT_COUNT = 5;
-  private static final double BALANCE = 10_000.00;
+  private static final BigDecimal BALANCE = new BigDecimal("10000.00");
   private static final int AGE_EARNING_INTEREST = 60;
-  private static final double BASIC_BALANCE_AFTER_ONE_MONTH = 10_008.33;
+  private static final BigDecimal BASIC_BALANCE_AFTER_ONE_MONTH = new BigDecimal("10008.33");
   private static final BigDecimal WITHDRAWAL_AMOUNT = new BigDecimal("100.00");
   private static final LocalDate WITHDRAWAL_DATE = LocalDate.of(2026, 10, 1);
 
@@ -54,7 +54,8 @@ class TimeDepositServiceTest {
 
     assertThat(timeDeposits.fetchStoredBalances())
         .hasSize(depositCount)
-        .allSatisfy(balance -> assertThat(balance).isEqualTo(BASIC_BALANCE_AFTER_ONE_MONTH));
+        .allSatisfy(
+            balance -> assertThat(balance).isEqualByComparingTo(BASIC_BALANCE_AFTER_ONE_MONTH));
   }
 
   @Test
@@ -65,7 +66,7 @@ class TimeDepositServiceTest {
 
     List<TimeDepositWithWithdrawals> result = service.getAllTimeDeposits();
 
-    assertThat(result).extracting(item -> item.deposit().getId()).containsExactly(1, 2);
+    assertThat(result).extracting(item -> item.deposit().id()).containsExactly(1, 2);
     assertThat(result.getFirst().withdrawals()).containsExactly(first, second);
     assertThat(result.getLast().withdrawals()).isEmpty();
   }
@@ -81,7 +82,7 @@ class TimeDepositServiceTest {
     List<TimeDepositWithWithdrawals> result = service.getTimeDeposits(new PageRequest(page, size));
 
     assertThat(result)
-        .extracting(item -> item.deposit().getId())
+        .extracting(item -> item.deposit().id())
         .containsExactlyElementsOf(expectedDepositIds);
     assertThat(result)
         .flatExtracting(TimeDepositWithWithdrawals::withdrawals)
@@ -101,7 +102,9 @@ class TimeDepositServiceTest {
   private void addBasicDeposits(int count) {
     IntStream.rangeClosed(1, count)
         .forEach(
-            id -> timeDeposits.add(new TimeDeposit(id, "basic", BALANCE, AGE_EARNING_INTEREST)));
+            id ->
+                timeDeposits.add(
+                    new StoredTimeDeposit(id, "basic", BALANCE, AGE_EARNING_INTEREST)));
   }
 
   private Withdrawal addWithdrawal(int id, int timeDepositId) {
@@ -120,49 +123,37 @@ class TimeDepositServiceTest {
     return value >= first && value <= last;
   }
 
-  /** Stores copies, like a database would, so the test only sees what was explicitly saved. */
+  /** Rows are immutable; only an explicit save can change the stored balance. */
   private static final class InMemoryTimeDeposits implements TimeDepositRepository {
 
-    private final TreeMap<Integer, TimeDeposit> rows = new TreeMap<>();
+    private final TreeMap<Integer, StoredTimeDeposit> rows = new TreeMap<>();
 
-    void add(TimeDeposit deposit) {
-      rows.put(deposit.getId(), copy(deposit));
+    void add(StoredTimeDeposit deposit) {
+      rows.put(deposit.id(), deposit);
     }
 
-    List<Double> fetchStoredBalances() {
-      return rows.values().stream().map(TimeDeposit::getBalance).toList();
-    }
-
-    @Override
-    public List<TimeDeposit> findAll() {
-      return rows.values().stream().map(InMemoryTimeDeposits::copy).toList();
+    List<BigDecimal> fetchStoredBalances() {
+      return rows.values().stream().map(StoredTimeDeposit::balance).toList();
     }
 
     @Override
-    public List<TimeDeposit> findPage(long offset, int limit) {
-      return rows.values().stream()
-          .skip(offset)
-          .limit(limit)
-          .map(InMemoryTimeDeposits::copy)
-          .toList();
+    public List<StoredTimeDeposit> findAll() {
+      return List.copyOf(rows.values());
     }
 
     @Override
-    public List<TimeDeposit> lockBatchAfter(int afterId, int limit) {
-      return rows.tailMap(afterId, false).values().stream()
-          .limit(limit)
-          .map(InMemoryTimeDeposits::copy)
-          .toList();
+    public List<StoredTimeDeposit> findPage(long offset, int limit) {
+      return rows.values().stream().skip(offset).limit(limit).toList();
     }
 
     @Override
-    public void saveBalances(List<TimeDeposit> deposits) {
-      deposits.forEach(deposit -> rows.get(deposit.getId()).setBalance(deposit.getBalance()));
+    public List<StoredTimeDeposit> lockBatchAfter(long afterId, int limit) {
+      return rows.values().stream().filter(deposit -> deposit.id() > afterId).limit(limit).toList();
     }
 
-    private static TimeDeposit copy(TimeDeposit deposit) {
-      return new TimeDeposit(
-          deposit.getId(), deposit.getPlanType(), deposit.getBalance(), deposit.getDays());
+    @Override
+    public void saveBalances(List<StoredTimeDeposit> deposits) {
+      deposits.forEach(this::add);
     }
   }
 }
