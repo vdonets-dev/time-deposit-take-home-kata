@@ -72,6 +72,27 @@ class TimeDepositCalculatorTest {
     assertThat(deposit.getBalance()).isEqualTo(BALANCE);
   }
 
+  @ParameterizedTest(name = "null plan type at {0} days leaves the balance unchanged")
+  @ValueSource(ints = {29, 30})
+  void updateBalance_nullPlanTypeInGracePeriod_leavesBalanceUnchanged(int days) {
+    // the original read the plan type only after day 30
+    TimeDeposit deposit = new TimeDeposit(DEPOSIT_ID, null, BALANCE, days);
+
+    calculator.updateBalance(List.of(deposit));
+
+    assertThat(deposit.getBalance()).isEqualTo(BALANCE);
+  }
+
+  @Test
+  void updateBalance_nullPlanTypeAfterGracePeriod_throwsNullPointerException() {
+    // the original failed on the plan type comparison here
+    TimeDeposit deposit = new TimeDeposit(DEPOSIT_ID, null, BALANCE, 31);
+    List<TimeDeposit> deposits = List.of(deposit);
+
+    assertThatThrownBy(() -> calculator.updateBalance(deposits))
+        .isInstanceOf(NullPointerException.class);
+  }
+
   @ParameterizedTest(name = "{0} plan, balance {1} -> {2}")
   @CsvSource({
     // 1,234,567.00 * 1% / 12 = 1,028.8058... -> 1,028.81
