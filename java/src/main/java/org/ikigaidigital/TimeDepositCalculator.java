@@ -46,8 +46,8 @@ public class TimeDepositCalculator {
   /** Returns the monthly interest rounded to cents using the original calculation. */
   public BigDecimal calculateMonthlyInterest(TimeDeposit deposit) {
     String planType = deposit.getPlanType();
-    // The original did not read the plan type during the grace period. After day 30
-    // a null type failed on lookup. The database requires a plan type.
+    // Kept from the original, which read the plan type only after day 30: a null type earns
+    // nothing in the first 30 days and throws afterwards.
     if (planType == null && deposit.getDays() <= GRACE_PERIOD_DAYS) {
       return BigDecimal.ZERO;
     }
