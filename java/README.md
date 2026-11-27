@@ -25,8 +25,7 @@ Open [Swagger UI](http://localhost:8080/swagger-ui/index.html) and use **Try it 
 - `POST /time-deposits/balance-updates` applies one month of interest and returns 204.
 
 The contract is [openapi.yaml](src/main/resources/static/openapi.yaml). DTOs and the controller
-interface are generated from it during the build. Swagger UI and Springdoc also serve documentation
-routes.
+interface are generated from it during the build. Swagger UI serves the contract for interactive use.
 
 ## Design and assumptions
 

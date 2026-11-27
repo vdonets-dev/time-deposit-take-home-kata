@@ -1,7 +1,7 @@
 CREATE TABLE time_deposits
 (
     id         INTEGER PRIMARY KEY,
-    plan_type VARCHAR(50)    NOT NULL,
+    plan_type  VARCHAR(50)    NOT NULL,
     days       INTEGER        NOT NULL,
     balance    NUMERIC(19, 2) NOT NULL
 );
