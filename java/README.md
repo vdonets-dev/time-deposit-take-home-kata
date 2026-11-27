@@ -19,13 +19,39 @@ sample deposits. To use an existing database, set `SPRING_DATASOURCE_URL`,
 
 ## API
 
-Open [Swagger UI](http://localhost:8080/swagger-ui/index.html) and use **Try it out** to call:
+The contract is [openapi.yaml](src/main/resources/static/openapi.yaml). The controller interface and
+DTOs are generated from it during the build, and Swagger UI shows this file, not a document
+generated from the code.
 
-- `GET /time-deposits` returns all deposits with their withdrawals.
-- `POST /time-deposits/balance-updates` applies one month of interest and returns 204.
+### Trigger the endpoints in Swagger UI
 
-The contract is [openapi.yaml](src/main/resources/static/openapi.yaml). DTOs and the controller
-interface are generated from it during the build. Swagger UI serves the contract for interactive use.
+1. Start the application with `./mvnw spring-boot:test-run` and wait for `Started
+   TimeDepositApplication` in the log.
+2. Open <http://localhost:8080/swagger-ui/index.html>.
+3. Expand **GET /time-deposits**, click **Try it out**, then **Execute**. The response is 200 with
+   the five sample deposits, each with its withdrawals; every balance is `10000.00`.
+4. Expand **POST /time-deposits/balance-updates**, click **Try it out**, then **Execute**. It takes
+   no parameters or body and returns 204.
+5. Execute the GET again. One month of interest has been applied:
+
+   | id | plan | days | balance before | balance after |
+   |---|---|---|---|---|
+   | 1 | basic | 45 | 10000.00 | 10008.33 |
+   | 2 | student | 200 | 10000.00 | 10025.00 |
+   | 3 | student | 400 | 10000.00 | 10000.00 (past the first year) |
+   | 4 | premium | 30 | 10000.00 | 10000.00 (first 30 days) |
+   | 5 | premium | 90 | 10000.00 | 10041.67 |
+
+   Each further POST applies another month.
+
+### The same with curl
+
+```sh
+curl http://localhost:8080/time-deposits
+curl -i -X POST http://localhost:8080/time-deposits/balance-updates
+```
+
+The raw contract is also served at <http://localhost:8080/openapi.yaml>.
 
 ## Design and assumptions
 
