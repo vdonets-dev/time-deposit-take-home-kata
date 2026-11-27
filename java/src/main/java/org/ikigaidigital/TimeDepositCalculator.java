@@ -14,6 +14,9 @@ import org.ikigaidigital.domain.interest.StandardInterestPolicies;
  * Applies one month of interest to each deposit. All plan rules, including when a plan starts
  * earning, live in {@link InterestPolicy} implementations; this class only picks the policy for a
  * deposit and rounds the interest to cents.
+ *
+ * <p>Like {@link TimeDeposit}, it stays in its original package so existing callers keep working;
+ * {@code ArchitectureTest} treats both as domain classes.
  */
 public class TimeDepositCalculator {
 

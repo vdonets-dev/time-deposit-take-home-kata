@@ -59,7 +59,9 @@ The web and JDBC adapters depend on application ports. Separate application serv
 reading deposits and updating balances. The update service coordinates transactions and the
 calculator. Interest policies contain the plan rules, allowing another plan
 to be registered without changing existing rules. `TimeDeposit` and `TimeDepositCalculator`
-retain their original packages and public signatures.
+retain their original packages and public signatures. The package is part of a class's fully
+qualified name, so moving these shared classes would break existing callers at compile time and at
+run time; they stay in `org.ikigaidigital`, and `ArchitectureTest` treats them as domain classes.
 
 The original calculator's behaviour is preserved, including annual rates divided by 12, its
 floating-point arithmetic and interest rounding. The stored deposit and API retain balances as

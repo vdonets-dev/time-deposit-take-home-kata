@@ -1,6 +1,9 @@
 package org.ikigaidigital;
 
-/** A time deposit shared with existing callers; its public API is kept unchanged. */
+/**
+ * A time deposit shared with existing callers. It stays in its original package with its original
+ * public API: the package is part of the fully qualified name, so moving it would break them.
+ */
 public class TimeDeposit {
   private int id;
   private String planType;
