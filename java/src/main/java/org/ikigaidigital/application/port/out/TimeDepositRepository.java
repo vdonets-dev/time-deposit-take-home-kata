@@ -9,9 +9,6 @@ public interface TimeDepositRepository {
   /** Returns all deposits ordered by id. */
   List<StoredTimeDeposit> findAll();
 
-  /** Returns one page of deposits ordered by id. */
-  List<StoredTimeDeposit> findPage(long offset, int limit);
-
   /** Returns the next deposits after {@code afterId} by id, locked until the transaction ends. */
   List<StoredTimeDeposit> lockBatchAfter(long afterId, int limit);
 

@@ -11,23 +11,6 @@ paths:
       tags: [TimeDeposits]
       operationId: getAllTimeDeposits
       summary: List all time deposits with their withdrawals
-      description: >
-        Returns every deposit when size is omitted. Pass size (and optionally page)
-        to read the list in pages instead.
-      parameters:
-        - name: page
-          in: query
-          required: false
-          description: Zero-based page number; only used together with size
-          schema:
-            type: integer
-            default: 0
-        - name: size
-          in: query
-          required: false
-          description: Page size; omit to get all deposits
-          schema:
-            type: integer
       responses:
         '200':
           description: Time deposits ordered by id
@@ -44,8 +27,8 @@ paths:
       summary: Apply one month of interest to the balance of every time deposit
       description: >
         Not idempotent: every call applies another month of interest, which is why
-        this is a POST rather than a PUT. The update is all or nothing, and concurrent
-        calls run one after the other, so each applies a full month.
+        this is a POST rather than a PUT. The update is all or nothing. Concurrent
+        calls lock deposits in id order so they do not overwrite each other's updates.
       responses:
         '204':
           description: All balances were updated

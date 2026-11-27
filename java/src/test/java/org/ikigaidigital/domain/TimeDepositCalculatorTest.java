@@ -36,6 +36,7 @@ class TimeDepositCalculatorTest {
     // no plan earns interest during the first 30 days
     "basic,   29,   10000.00",
     "student, 29,   10000.00",
+    "premium, 29,   10000.00",
     "basic,   30,   10000.00",
     "student, 30,   10000.00",
     "premium, 30,   10000.00",
@@ -44,10 +45,12 @@ class TimeDepositCalculatorTest {
     "basic,   3650, 10008.33",
     // student: 3% p.a. from day 31 up to and including day 365
     "student, 31,   10025.00",
+    "student, 364,  10025.00",
     "student, 365,  10025.00",
     "student, 366,  10000.00",
     // premium: 5% p.a. only after day 45
     "premium, 31,   10000.00",
+    "premium, 44,   10000.00",
     "premium, 45,   10000.00",
     "premium, 46,   10041.67",
   })
@@ -73,10 +76,6 @@ class TimeDepositCalculatorTest {
 
   @ParameterizedTest(name = "{0} plan, balance {1} -> {2}")
   @CsvSource({
-    // 10,000.00 * 1% / 12 = 8.333... -> 8.33 (rounded down)
-    "basic,   10000.00,   10008.33",
-    // 10,000.00 * 5% / 12 = 41.666... -> 41.67 (rounded up)
-    "premium, 10000.00,   10041.67",
     // 1,234,567.00 * 1% / 12 = 1,028.8058... -> 1,028.81
     "basic,   1234567.00, 1235595.81",
     // 12,345.67 * 3% / 12 = 30.864175 -> 30.86

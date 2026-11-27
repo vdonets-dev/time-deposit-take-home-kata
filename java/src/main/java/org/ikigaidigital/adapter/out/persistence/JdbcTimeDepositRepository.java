@@ -38,16 +38,6 @@ class JdbcTimeDepositRepository implements TimeDepositRepository {
   }
 
   @Override
-  public List<StoredTimeDeposit> findPage(long offset, int limit) {
-    return jdbcClient
-        .sql(SELECT_DEPOSITS + " ORDER BY id LIMIT :limit OFFSET :offset")
-        .param("limit", limit)
-        .param("offset", offset)
-        .query(TIME_DEPOSIT_ROW_MAPPER)
-        .list();
-  }
-
-  @Override
   public List<StoredTimeDeposit> lockBatchAfter(long afterId, int limit) {
     // keyset pagination: an index seek on the primary key, however far into the table
     return jdbcClient

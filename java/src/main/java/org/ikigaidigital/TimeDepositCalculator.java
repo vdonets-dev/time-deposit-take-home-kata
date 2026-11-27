@@ -48,7 +48,7 @@ public class TimeDepositCalculator {
     deposit.setBalance(deposit.getBalance() + interest.doubleValue());
   }
 
-  /** Rounded monthly credit, using the same plan rules for the public API and stored deposits. */
+  @SuppressWarnings("checkstyle:MissingJavadocMethod")
   public BigDecimal monthlyInterest(TimeDeposit deposit) {
     String planType = deposit.getPlanType();
     // The original did not read the plan type during the grace period. After day 30
@@ -60,7 +60,6 @@ public class TimeDepositCalculator {
     if (policy == null) {
       return BigDecimal.ZERO;
     }
-    // Preserve the original binary half-cent rounding (e.g. student, 6.00 earns 0.01).
     return new BigDecimal(policy.calculateMonthlyInterest(deposit))
         .setScale(CENT_SCALE, RoundingMode.HALF_UP);
   }

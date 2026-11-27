@@ -17,16 +17,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.stream.Stream;
 import org.ikigaidigital.PostgresContainerConfiguration;
 import org.ikigaidigital.adapter.in.web.api.model.TimeDepositDto;
 import org.ikigaidigital.application.port.in.UpdateAllBalancesUseCase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -111,24 +108,30 @@ class TimeDepositApiIntegrationTest {
   }
 
   @Test
-  void getAllTimeDeposits_largeBalance_returnsEveryStoredCent() throws Exception {
-    BigDecimal balance = new BigDecimal("100000000000000.01");
-    jdbcClient
-        .sql("UPDATE time_deposits SET balance = :balance WHERE id = 1")
-        .param("balance", balance)
-        .update();
+  void getAllTimeDeposits_emptyDatabase_returnsEmptyList() throws Exception {
+    jdbcClient.sql("DELETE FROM withdrawals").update();
+    jdbcClient.sql("DELETE FROM time_deposits").update();
+
+    mockMvc
+        .perform(get(TIME_DEPOSITS))
+        .andExpect(status().isOk())
+        .andExpect(content().json("[]", true));
+  }
+
+  @Test
+  void getAllTimeDeposits_largeBalance_returnsExactAmount() throws Exception {
+    jdbcClient.sql("UPDATE time_deposits SET balance = 100000000000000.01 WHERE id = 1").update();
 
     byte[] json =
         mockMvc
-            .perform(get(TIME_DEPOSITS).param("size", "1"))
+            .perform(get(TIME_DEPOSITS))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()
             .getContentAsByteArray();
 
     TimeDepositDto[] deposits = objectMapper.readValue(json, TimeDepositDto[].class);
-    assertThat(deposits).hasSize(1);
-    assertThat(deposits[0].getBalance()).isEqualByComparingTo(balance);
+    assertThat(deposits[0].getBalance()).isEqualByComparingTo("100000000000000.01");
   }
 
   @ParameterizedTest
@@ -137,27 +140,28 @@ class TimeDepositApiIntegrationTest {
     "basic, 31, 100000000000000.02, 100083333333333.35",
     "student, 31, 6.00, 6.01"
   })
-  void postBalanceUpdates_decimalBalance_preservesPrincipalAndCreditsRoundedInterest(
-      String plan, int days, BigDecimal openingBalance, BigDecimal expectedBalance)
-      throws Exception {
+  void postBalanceUpdates_decimalPrincipal_addsRoundedInterest(
+      String plan, int days, BigDecimal balance, BigDecimal expected) throws Exception {
     jdbcClient
-        .sql("UPDATE time_deposits SET plan_type=:plan, days=:days, balance=:balance WHERE id=1")
+        .sql(
+            "UPDATE time_deposits SET plan_type=:plan, days=:days, balance=:balance WHERE"
+                + " id=1")
         .param("plan", plan)
         .param("days", days)
-        .param("balance", openingBalance)
+        .param("balance", balance)
         .update();
 
     mockMvc.perform(post(BALANCE_UPDATES)).andExpect(status().isNoContent());
 
-    assertThat(fetchStoredBalance(1)).isEqualByComparingTo(expectedBalance);
+    assertThat(fetchStoredBalance(1)).isEqualByComparingTo(expected);
   }
 
   @Test
   void postBalanceUpdates_minimumIntegerId_updatesFirstDeposit() throws Exception {
     jdbcClient
         .sql(
-            "INSERT INTO time_deposits (id, plan_type, days, balance) VALUES (:id, 'basic', 31,"
-                + " 10000)")
+            "INSERT INTO time_deposits (id, plan_type, days, balance) VALUES (:id, 'basic',"
+                + " 31, 10000)")
         .param("id", Integer.MIN_VALUE)
         .update();
 
@@ -184,74 +188,22 @@ class TimeDepositApiIntegrationTest {
     assertThat(fetchStoredBalance(3)).isEqualByComparingTo(maximumBalance);
   }
 
-  /** Compares ids only (lenient JSON), so each case shows which deposits and withdrawals appear. */
-  @ParameterizedTest(name = "page {0}, size {1}")
-  @MethodSource("pages")
-  void getTimeDeposits_pageAndSize_returnsThatPageWithOnlyItsWithdrawals(
-      int page, int size, String expectedIds) throws Exception {
-    mockMvc
-        .perform(
-            get(TIME_DEPOSITS)
-                .param("page", String.valueOf(page))
-                .param("size", String.valueOf(size)))
-        .andExpect(status().isOk())
-        .andExpect(content().json(expectedIds, false));
-  }
-
-  static Stream<Arguments> pages() {
-    return Stream.of(
-        Arguments.of(
-            0,
-            2,
-            """
-            [{"id": 1, "withdrawals": [{"id": 2}, {"id": 1}]},
-             {"id": 2, "withdrawals": []}]
-            """),
-        Arguments.of(1, 2, "[{\"id\": 3, \"withdrawals\": [{\"id\": 3}]}]"),
-        Arguments.of(2, 2, "[]"),
-        Arguments.of(
-            0,
-            5,
-            """
-            [{"id": 1, "withdrawals": [{"id": 2}, {"id": 1}]},
-             {"id": 2, "withdrawals": []},
-             {"id": 3, "withdrawals": [{"id": 3}]}]
-            """));
-  }
-
-  @ParameterizedTest(name = "deposit {0} -> {1}")
-  @CsvSource({
-    // basic, 45 days: 10,000.00 * 1% / 12 = 8.33
-    "1, 10008.33",
-    // student, 400 days: past the first year, no interest
-    "2, 10000.00",
-    // premium, 46 days: 10,000.00 * 5% / 12 = 41.67
-    "3, 10041.67",
-  })
-  void postBalanceUpdates_appliesOneMonthOfInterestAndPersistsIt(
-      int depositId, BigDecimal expectedBalance) throws Exception {
+  @Test
+  void postBalanceUpdates_appliesOneMonthOfInterestAndPersistsIt() throws Exception {
     mockMvc.perform(post(BALANCE_UPDATES)).andExpect(status().isNoContent());
 
-    assertThat(fetchStoredBalance(depositId)).isEqualByComparingTo(expectedBalance);
+    assertThat(fetchStoredBalance(1)).isEqualByComparingTo("10008.33");
+    assertThat(fetchStoredBalance(2)).isEqualByComparingTo("10000.00");
+    assertThat(fetchStoredBalance(3)).isEqualByComparingTo("10041.67");
   }
 
-  /**
-   * Two concurrent runs must both apply. Without row locks the second run would read the balances
-   * from before the first run and overwrite its result, so one month would be lost.
-   */
-  @ParameterizedTest(name = "deposit {0} -> {1}")
-  @CsvSource({
-    // second month: 10,008.33 * 1% / 12 = 8.34
-    "1, 10016.67",
-    "2, 10000.00",
-    // second month: 10,041.67 * 5% / 12 = 41.84
-    "3, 10083.51",
-  })
-  void updateAllBalances_concurrentRuns_eachAppliesFullMonth(
-      int depositId, BigDecimal expectedBalance) throws Exception {
+  @Test
+  void updateAllBalances_concurrentRuns_eachAppliesFullMonth() throws Exception {
     runSecondUpdateWhileFirstHoldsItsTransaction();
 
-    assertThat(fetchStoredBalance(depositId)).isEqualByComparingTo(expectedBalance);
+    assertThat(fetchStoredBalance(1)).isEqualByComparingTo("10016.67");
+    assertThat(fetchStoredBalance(2)).isEqualByComparingTo("10000.00");
+    assertThat(fetchStoredBalance(3)).isEqualByComparingTo("10083.51");
   }
 
   /**
@@ -267,7 +219,16 @@ class TimeDepositApiIntegrationTest {
           executor.submit(() -> updateAndHoldTransaction(firstRunUpdated, releaseFirstRun));
       awaitWithinTimeout(firstRunUpdated);
 
-      final Future<?> secondRun = executor.submit(updateAllBalances::updateAllBalances);
+      final Future<?> secondRun =
+          executor.submit(
+              () ->
+                  transactionTemplate.executeWithoutResult(
+                      status -> {
+                        jdbcClient
+                            .sql("SET LOCAL application_name = 'deposit-concurrency-test'")
+                            .update();
+                        updateAllBalances.updateAllBalances();
+                      }));
       awaitSessionBlockedOnLock();
       releaseFirstRun.countDown();
 
@@ -295,7 +256,9 @@ class TimeDepositApiIntegrationTest {
 
   private int countSessionsWaitingForLock() {
     return jdbcClient
-        .sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
+        .sql(
+            "SELECT count(*) FROM pg_stat_activity WHERE application_name ="
+                + " 'deposit-concurrency-test' AND wait_event_type = 'Lock'")
         .query(Integer.class)
         .single();
   }

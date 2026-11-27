@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 import org.ikigaidigital.TimeDepositCalculator;
 import org.ikigaidigital.application.port.out.TimeDepositRepository;
 import org.ikigaidigital.application.port.out.WithdrawalRepository;
@@ -16,23 +15,17 @@ import org.ikigaidigital.domain.StoredTimeDeposit;
 import org.ikigaidigital.domain.Withdrawal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** Uses in-memory fakes for the outbound ports, so it checks outcomes, not interactions. */
 class TimeDepositServiceTest {
 
   private static final int BATCH_SIZE = 2;
-  private static final int DEPOSIT_COUNT = 5;
   private static final BigDecimal BALANCE = new BigDecimal("10000.00");
   private static final int AGE_EARNING_INTEREST = 60;
   private static final BigDecimal BASIC_BALANCE_AFTER_ONE_MONTH = new BigDecimal("10008.33");
   private static final BigDecimal WITHDRAWAL_AMOUNT = new BigDecimal("100.00");
   private static final LocalDate WITHDRAWAL_DATE = LocalDate.of(2026, 10, 1);
-
-  /** Withdrawal ids are offset from deposit ids so the two cannot be mixed up in assertions. */
-  private static final int WITHDRAWAL_ID_OFFSET = 100;
 
   private final InMemoryTimeDeposits timeDeposits = new InMemoryTimeDeposits();
   private final List<Withdrawal> withdrawals = new ArrayList<>();
@@ -71,34 +64,6 @@ class TimeDepositServiceTest {
     assertThat(result.getLast().withdrawals()).isEmpty();
   }
 
-  @ParameterizedTest(name = "page {0}, size {1} -> deposits {2}")
-  @MethodSource("pages")
-  void getTimeDeposits_pageAndSize_returnsThatPageWithOnlyItsWithdrawals(
-      int page, int size, List<Integer> expectedDepositIds) {
-    addBasicDeposits(DEPOSIT_COUNT);
-    IntStream.rangeClosed(1, DEPOSIT_COUNT)
-        .forEach(depositId -> addWithdrawal(depositId + WITHDRAWAL_ID_OFFSET, depositId));
-
-    List<TimeDepositWithWithdrawals> result = service.getTimeDeposits(new PageRequest(page, size));
-
-    assertThat(result)
-        .extracting(item -> item.deposit().id())
-        .containsExactlyElementsOf(expectedDepositIds);
-    assertThat(result)
-        .flatExtracting(TimeDepositWithWithdrawals::withdrawals)
-        .extracting(Withdrawal::timeDepositId)
-        .containsExactlyElementsOf(expectedDepositIds);
-  }
-
-  static Stream<Arguments> pages() {
-    return Stream.of(
-        Arguments.of(0, 2, List.of(1, 2)),
-        Arguments.of(1, 2, List.of(3, 4)),
-        Arguments.of(2, 2, List.of(5)),
-        Arguments.of(3, 2, List.of()),
-        Arguments.of(0, 10, List.of(1, 2, 3, 4, 5)));
-  }
-
   private void addBasicDeposits(int count) {
     IntStream.rangeClosed(1, count)
         .forEach(
@@ -123,7 +88,6 @@ class TimeDepositServiceTest {
     return value >= first && value <= last;
   }
 
-  /** Rows are immutable; only an explicit save can change the stored balance. */
   private static final class InMemoryTimeDeposits implements TimeDepositRepository {
 
     private final TreeMap<Integer, StoredTimeDeposit> rows = new TreeMap<>();
@@ -139,11 +103,6 @@ class TimeDepositServiceTest {
     @Override
     public List<StoredTimeDeposit> findAll() {
       return List.copyOf(rows.values());
-    }
-
-    @Override
-    public List<StoredTimeDeposit> findPage(long offset, int limit) {
-      return rows.values().stream().skip(offset).limit(limit).toList();
     }
 
     @Override

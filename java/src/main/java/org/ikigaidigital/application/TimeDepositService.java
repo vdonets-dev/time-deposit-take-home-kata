@@ -34,7 +34,7 @@ public class TimeDepositService implements GetAllTimeDepositsUseCase, UpdateAllB
    * One transaction, so a failure leaves every balance untouched. Deposits are read in id-ordered
    * batches, so memory stays bounded however many deposits there are. Every row is locked as it is
    * read, and always in id order, so a concurrent run waits instead of overwriting this run's
-   * balances, and the two cannot deadlock.
+   * balances.
    */
   @Override
   @Transactional
@@ -53,12 +53,6 @@ public class TimeDepositService implements GetAllTimeDepositsUseCase, UpdateAllB
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public List<TimeDepositWithWithdrawals> getAllTimeDeposits() {
     return attachWithdrawals(timeDeposits.findAll());
-  }
-
-  @Override
-  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-  public List<TimeDepositWithWithdrawals> getTimeDeposits(PageRequest pageRequest) {
-    return attachWithdrawals(timeDeposits.findPage(pageRequest.offset(), pageRequest.size()));
   }
 
   private List<StoredTimeDeposit> lockNextBatchAfter(long afterId) {
