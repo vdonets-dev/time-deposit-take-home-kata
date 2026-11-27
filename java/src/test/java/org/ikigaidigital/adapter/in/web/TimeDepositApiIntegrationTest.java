@@ -136,10 +136,12 @@ class TimeDepositApiIntegrationTest {
 
   @ParameterizedTest(name = "{0}, day {1}: {2} -> {3}")
   @CsvSource({
-    // no interest: the exact stored balance survives, beyond what a double holds
-    "basic, 1, 100000000000000.01, 100000000000000.01",
-    // interest 83,333,333,333.33 is added to the exact balance, not to its double
-    "basic, 31, 100000000000000.02, 100083333333333.35",
+    // no interest: the balance survives the round trip through updateBalance's double
+    "basic, 1, 12345.67, 12345.67",
+    // 10.288... rounds to 10.29 and comes back as exact cents
+    "basic, 31, 12345.67, 12355.96",
+    // a billion still keeps every cent through the double
+    "premium, 46, 1000000000.00, 1004166666.67",
     // 0.015 rounds to 0.01, as in the original (see TimeDepositCalculatorTest)
     "student, 31, 6.00, 6.01"
   })

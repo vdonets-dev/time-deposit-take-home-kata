@@ -3,6 +3,7 @@ package org.ikigaidigital.application;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.ikigaidigital.TimeDeposit;
 import org.ikigaidigital.TimeDepositCalculator;
 import org.ikigaidigital.application.port.in.UpdateAllBalancesUseCase;
 import org.ikigaidigital.application.port.out.TimeDepositRepository;
@@ -40,7 +41,9 @@ public class UpdateBalancesService implements UpdateAllBalancesUseCase {
   }
 
   private void applyMonthlyInterest(List<StoredTimeDeposit> batch) {
-    timeDeposits.saveBalances(
-        batch.stream().map(deposit -> deposit.accrueInterest(calculator)).toList());
+    // The brief states updateBalance is correct, so every balance change goes through it.
+    List<TimeDeposit> deposits = batch.stream().map(StoredTimeDeposit::toTimeDeposit).toList();
+    calculator.updateBalance(deposits);
+    timeDeposits.saveBalances(deposits.stream().map(StoredTimeDeposit::fromTimeDeposit).toList());
   }
 }

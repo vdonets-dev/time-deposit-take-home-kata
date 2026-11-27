@@ -64,11 +64,12 @@ qualified name, so moving these shared classes would break existing callers at c
 run time; they stay in `org.ikigaidigital`, and `ArchitectureTest` treats them as domain classes.
 
 The original calculator's behaviour is preserved, including annual rates divided by 12, its
-floating-point arithmetic and interest rounding. The stored deposit and API retain balances as
-`BigDecimal`. For an update, the original calculation produces an interest amount from a `Double`
-balance. The rounded interest is added to the exact stored balance. Large balances can therefore
-produce a different final balance from calling `updateBalance` directly, and their interest still
-has the precision limitations of `double`.
+floating-point arithmetic and interest rounding. The brief states that `updateBalance` works
+correctly, so the balance update calls it: each batch is turned into `TimeDeposit` objects, passed
+to `updateBalance`, and the resulting `Double` balances are rounded back to cents. The database
+and API keep balances as exact `NUMERIC(19,2)` / `BigDecimal`. A `double` resolves a cent only
+below about 70 trillion, so beyond that the original calculation would lose cents; such
+balances are out of scope for a time deposit.
 
 Each update processes ordered batches under one database transaction. Row locks prevent concurrent
 updates from overwriting each other, and a failure rolls back earlier batches. Batch size defaults

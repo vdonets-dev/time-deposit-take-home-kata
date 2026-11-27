@@ -45,8 +45,7 @@ public class TimeDepositCalculator {
     deposits.forEach(this::applyMonthlyInterest);
   }
 
-  /** Returns the monthly interest rounded to cents using the original calculation. */
-  public BigDecimal calculateMonthlyInterest(TimeDeposit deposit) {
+  private BigDecimal calculateMonthlyInterest(TimeDeposit deposit) {
     String planType = deposit.getPlanType();
     // Kept from the original, which read the plan type only after day 30: a null type earns
     // nothing in the first 30 days and throws afterwards.
