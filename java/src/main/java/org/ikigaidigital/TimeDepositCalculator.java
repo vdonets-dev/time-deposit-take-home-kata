@@ -44,12 +44,12 @@ public class TimeDepositCalculator {
   }
 
   private void applyMonthlyInterest(TimeDeposit deposit) {
-    BigDecimal interest = monthlyInterest(deposit);
+    BigDecimal interest = calculateMonthlyInterest(deposit);
     deposit.setBalance(deposit.getBalance() + interest.doubleValue());
   }
 
-  @SuppressWarnings("checkstyle:MissingJavadocMethod")
-  public BigDecimal monthlyInterest(TimeDeposit deposit) {
+  /** Returns the monthly interest rounded to cents using the original calculation. */
+  public BigDecimal calculateMonthlyInterest(TimeDeposit deposit) {
     String planType = deposit.getPlanType();
     // The original did not read the plan type during the grace period. After day 30
     // a null type failed on lookup. The database requires a plan type.

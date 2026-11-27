@@ -134,7 +134,7 @@ class TimeDepositApiIntegrationTest {
     assertThat(deposits[0].getBalance()).isEqualByComparingTo("100000000000000.01");
   }
 
-  @ParameterizedTest
+  @ParameterizedTest(name = "{0}, day {1}: {2} -> {3}")
   @CsvSource({
     "basic, 1, 100000000000000.01, 100000000000000.01",
     "basic, 31, 100000000000000.02, 100083333333333.35",

@@ -10,10 +10,10 @@ import org.ikigaidigital.domain.StoredTimeDeposit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Applies monthly interest to stored deposits. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@SuppressWarnings("checkstyle:MissingJavadocType")
 public class UpdateBalancesService implements UpdateAllBalancesUseCase {
 
   private static final long BEFORE_FIRST_ID = (long) Integer.MIN_VALUE - 1;
