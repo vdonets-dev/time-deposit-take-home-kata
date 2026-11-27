@@ -41,7 +41,7 @@ the constraints of the kata and the way of working the agent must follow.
 
 - Google Java Style, enforced by the build: google-java-format through Spotless
   (`./mvnw spotless:apply` reformats) and Checkstyle with `google_checks.xml`, zero violations.
-  `TimeDeposit.java` is excluded from Checkstyle only, so the shared class stays without Javadoc.
+  No suppressions or exclusions: fix a violation instead of hiding it.
 - Naming: methods are lowerCamelCase verb phrases; test methods are
   `methodUnderTest_scenario_expectedResult`, each part in lowerCamelCase; no one- or two-letter
   names for parameters, lambda parameters or catch variables.

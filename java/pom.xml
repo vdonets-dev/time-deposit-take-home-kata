@@ -149,9 +149,6 @@
                     <sourceDirectories>
                         <sourceDirectory>${project.basedir}/src/main/java</sourceDirectory>
                     </sourceDirectories>
-                    <!-- the shared class keeps its original, comment-free form; Checkstyle would
-                         otherwise require Javadoc on it -->
-                    <excludes>org/ikigaidigital/TimeDeposit.java</excludes>
                     <testSourceDirectories>
                         <testSourceDirectory>${project.basedir}/src/test/java</testSourceDirectory>
                     </testSourceDirectories>
