@@ -22,15 +22,11 @@ the constraints of the kata and the way of working the agent must follow.
 
 ## Workflow
 
-1. Requirements -> read the existing code and tests -> list the issues -> write tests -> refactor ->
-   review architecture and dependencies -> remove dead code -> run the full test suite.
-2. Before refactoring, write tests that pin the current behaviour, and run them against the
-   unchanged code first.
-3. Test edge cases at the boundaries (for a limit of N days: N-1, N, N+1). Assert outcomes, not
-   interactions. Prefer real collaborators or in-memory fakes over mocks.
-4. Work in small steps and run the relevant tests after each one. Make one logical change per commit,
-   and make sure each commit builds and passes `./mvnw verify`.
-5. When a test is meant to guard something (such as an architecture rule), prove it can fail.
+- Review the relevant requirements, implementation and existing tests before making changes.
+- Keep changes focused and validate behaviour at the appropriate level.
+- Use automated tests to protect existing behaviour and cover important scenarios and boundaries.
+- Run focused checks during development and the full verification before completion.
+- Review the final diff for correctness, consistency and unintended changes.
 
 ## Architecture
 
