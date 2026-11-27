@@ -46,12 +46,18 @@ class ArchitectureTest {
                 .dependOnClassesThat(
                     DescribedPredicate.not(DOMAIN.or(resideInAPackage("java.."))))),
         Named.of(
-            "the application layer does not depend on adapters",
+            "the application layer does not depend on adapters or infrastructure",
             noClasses()
                 .that()
                 .resideInAPackage(APPLICATION)
                 .should()
                 .dependOnClassesThat()
-                .resideInAPackage(ADAPTERS)));
+                .resideInAnyPackage(
+                    ADAPTERS,
+                    "org.ikigaidigital.config..",
+                    "org.springframework.jdbc..",
+                    "org.springframework.web..",
+                    "java.sql..",
+                    "javax.sql..")));
   }
 }
