@@ -10,6 +10,12 @@ import org.ikigaidigital.TimeDeposit;
 public interface InterestPolicy {
 
   /**
+   * No existing plan earns interest in its first 30 days. Each policy applies it itself, so a
+   * future plan can choose a different start.
+   */
+  int STANDARD_GRACE_PERIOD_DAYS = 30;
+
+  /**
    * Plan type this policy applies to, matched exactly against {@link TimeDeposit#getPlanType()}.
    */
   String planType();

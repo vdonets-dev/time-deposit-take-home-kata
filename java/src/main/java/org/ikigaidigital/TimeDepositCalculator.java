@@ -21,7 +21,6 @@ import org.ikigaidigital.domain.interest.StandardInterestPolicies;
 public class TimeDepositCalculator {
 
   private static final int CENT_SCALE = 2;
-  private static final int GRACE_PERIOD_DAYS = 30;
 
   private final Map<String, InterestPolicy> policiesByPlanType;
 
@@ -51,7 +50,7 @@ public class TimeDepositCalculator {
     String planType = deposit.getPlanType();
     // Kept from the original, which read the plan type only after day 30: a null type earns
     // nothing in the first 30 days and throws afterwards.
-    if (planType == null && deposit.getDays() <= GRACE_PERIOD_DAYS) {
+    if (planType == null && deposit.getDays() <= InterestPolicy.STANDARD_GRACE_PERIOD_DAYS) {
       return BigDecimal.ZERO;
     }
     InterestPolicy policy = policiesByPlanType.get(planType);

@@ -8,11 +8,8 @@ public final class PremiumInterestPolicy implements InterestPolicy {
   private static final String PLAN_TYPE = "premium";
   private static final double ANNUAL_RATE = 0.05;
 
-  /** Later than the 30-day grace period of every plan, so it replaces it here. */
+  /** Later than the standard grace period, so it replaces it here. */
   private static final int INTEREST_STARTS_AFTER_DAYS = 45;
-
-  private static final int MONTHS_PER_YEAR = 12;
-  private static final double NO_INTEREST = 0;
 
   @Override
   public String planType() {
@@ -22,9 +19,9 @@ public final class PremiumInterestPolicy implements InterestPolicy {
   @Override
   public double calculateMonthlyInterest(TimeDeposit deposit) {
     if (!isEligible(deposit.getDays())) {
-      return NO_INTEREST;
+      return MonthlyInterest.NONE;
     }
-    return deposit.getBalance() * ANNUAL_RATE / MONTHS_PER_YEAR;
+    return MonthlyInterest.fromAnnualRate(deposit, ANNUAL_RATE);
   }
 
   private static boolean isEligible(int days) {
