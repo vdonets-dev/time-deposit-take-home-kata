@@ -39,6 +39,9 @@ system prompts, sub-agents or MCP servers were used.
 | Spring Boot, ports and adapters, Flyway, OpenAPI contract, Testcontainers | Generated it, one layer per commit | Reviewed the design decisions listed in `java/README.md` |
 | Architecture test | Generated it, and proved it fails by temporarily adding a Spring annotation to the domain | Reviewed |
 | Debugging | Found that Maven ran on JDK 26, which ArchUnit cannot read, and that springdoc turns Swagger UI off when its own api-docs are disabled | |
+| Design review | When asked, critiqued its first version (concurrency, performance, SOLID), then implemented row locking with a race test (proved to fail without the lock), keyset batching and opt-in paging. Tried a single parameterised policy record and policies as Spring beans; both were dropped | Challenged the first version, chose which fixes to make, and settled the policy design: one self-contained class per plan, no shared base, registered in one list |
+| Production-readiness review | Pointed out that a parameterless update cannot be idempotent and prototyped a period parameter with an `interest_runs` table, verified on a live PostgreSQL. Also added fail-fast configuration (no default database password, batch size of at least 1) | Judged the idempotency table over-engineering for the brief; it was removed and documented as the first next step instead |
+| Scope review | Removed what was neither asked for nor needed: a run-summary type that only fed a log line, and virtual threads (no benefit with a 10-connection pool). Kept batching and paging for scalability | Weighed the interviewer's "don't over-engineer" against the recruiter's note that solutions often fail for not scaling, and decided what stays |
 | Documentation | Drafted it | Edited it |
 
 **Why AI was used this way:** the agent is fast at the mechanical parts (boilerplate, test matrices,

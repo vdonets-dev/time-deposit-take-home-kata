@@ -1,51 +1,76 @@
 package org.ikigaidigital.adapter.out.persistence;
 
+import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.ikigaidigital.TimeDeposit;
 import org.ikigaidigital.application.port.out.TimeDepositRepository;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.ikigaidigital.domain.Cents;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.util.List;
-
 @Repository
+@RequiredArgsConstructor
 class JdbcTimeDepositRepository implements TimeDepositRepository {
 
-    private final JdbcClient jdbcClient;
-    private final JdbcTemplate jdbcTemplate;
+  private static final String SELECT_DEPOSITS =
+      "SELECT id, plan_type, balance, days FROM time_deposits";
 
-    JdbcTimeDepositRepository(JdbcClient jdbcClient, JdbcTemplate jdbcTemplate) {
-        this.jdbcClient = jdbcClient;
-        this.jdbcTemplate = jdbcTemplate;
-    }
+  private static final String UPDATE_BALANCE =
+      "UPDATE time_deposits SET balance = :balance WHERE id = :id";
 
-    @Override
-    public List<TimeDeposit> findAll() {
-        return jdbcClient.sql("SELECT id, plan_type, balance, days FROM time_deposits ORDER BY id")
-                .query((rs, rowNum) -> new TimeDeposit(
-                        rs.getInt("id"),
-                        rs.getString("plan_type"),
-                        rs.getBigDecimal("balance").doubleValue(),
-                        rs.getInt("days")))
-                .list();
-    }
+  private static final RowMapper<TimeDeposit> TIME_DEPOSIT_ROW_MAPPER =
+      (resultSet, rowNumber) ->
+          new TimeDeposit(
+              resultSet.getInt("id"),
+              resultSet.getString("plan_type"),
+              resultSet.getBigDecimal("balance").doubleValue(),
+              resultSet.getInt("days"));
 
-    @Override
-    public void saveBalances(List<TimeDeposit> deposits) {
-        jdbcTemplate.batchUpdate("UPDATE time_deposits SET balance = ? WHERE id = ?", deposits, deposits.size(),
-                (statement, deposit) -> {
-                    statement.setBigDecimal(1, toCents(deposit.getBalance()));
-                    statement.setInt(2, deposit.getId());
-                });
-    }
+  private final JdbcClient jdbcClient;
+  private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
-    /**
-     * TimeDeposit keeps its balance as a double, so a sum such as 0.1 + 0.2 can carry
-     * binary noise (0.30000000000000004). The column stores exact cents.
-     */
-    private static BigDecimal toCents(double balance) {
-        return BigDecimal.valueOf(balance).setScale(2, RoundingMode.HALF_UP);
-    }
+  @Override
+  public List<TimeDeposit> findAll() {
+    return jdbcClient.sql(SELECT_DEPOSITS + " ORDER BY id").query(TIME_DEPOSIT_ROW_MAPPER).list();
+  }
+
+  @Override
+  public List<TimeDeposit> findPage(long offset, int limit) {
+    return jdbcClient
+        .sql(SELECT_DEPOSITS + " ORDER BY id LIMIT :limit OFFSET :offset")
+        .param("limit", limit)
+        .param("offset", offset)
+        .query(TIME_DEPOSIT_ROW_MAPPER)
+        .list();
+  }
+
+  @Override
+  public List<TimeDeposit> lockBatchAfter(int afterId, int limit) {
+    // keyset pagination: an index seek on the primary key, however far into the table
+    return jdbcClient
+        .sql(SELECT_DEPOSITS + " WHERE id > :afterId ORDER BY id LIMIT :limit FOR UPDATE")
+        .param("afterId", afterId)
+        .param("limit", limit)
+        .query(TIME_DEPOSIT_ROW_MAPPER)
+        .list();
+  }
+
+  @Override
+  public void saveBalances(List<TimeDeposit> deposits) {
+    namedParameterJdbcTemplate.batchUpdate(
+        UPDATE_BALANCE,
+        deposits.stream()
+            .map(JdbcTimeDepositRepository::toBalanceParameters)
+            .toArray(SqlParameterSource[]::new));
+  }
+
+  private static SqlParameterSource toBalanceParameters(TimeDeposit deposit) {
+    return new MapSqlParameterSource()
+        .addValue("balance", Cents.of(deposit.getBalance()))
+        .addValue("id", deposit.getId());
+  }
 }

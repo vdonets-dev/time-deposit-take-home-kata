@@ -1,38 +1,57 @@
 package org.ikigaidigital;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.equivalentTo;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
-import org.junit.jupiter.api.Test;
+import com.tngtech.archunit.lang.ArchRule;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Named;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
-import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
-
-/**
- * Enforces the hexagonal dependency direction: adapters -> application -> domain.
- * The domain lives in the root package (TimeDeposit and TimeDepositCalculator are
- * shared classes that must not move) plus the interest package.
- */
+/** Enforces the hexagonal dependency direction: adapters -> application -> domain. */
 class ArchitectureTest {
 
-    private static final JavaClasses PRODUCTION_CLASSES = new ClassFileImporter()
-            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-            .importPackages("org.ikigaidigital");
+  private static final DescribedPredicate<JavaClass> DOMAIN =
+      resideInAPackage("org.ikigaidigital.domain..")
+          .or(equivalentTo(TimeDeposit.class))
+          .or(equivalentTo(TimeDepositCalculator.class));
+  private static final String APPLICATION = "org.ikigaidigital.application..";
+  private static final String ADAPTERS = "org.ikigaidigital.adapter..";
 
-    @Test
-    void domainDependsOnNothingButTheJdk() {
-        noClasses()
-                .that().resideInAnyPackage("org.ikigaidigital", "org.ikigaidigital.interest")
-                .and().doNotHaveSimpleName("TimeDepositApplication")
-                .should().dependOnClassesThat()
-                .resideOutsideOfPackages("java..", "org.ikigaidigital", "org.ikigaidigital.interest")
-                .check(PRODUCTION_CLASSES);
-    }
+  private static final JavaClasses PRODUCTION_CLASSES =
+      new ClassFileImporter()
+          .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+          .importPackages("org.ikigaidigital");
 
-    @Test
-    void applicationDoesNotDependOnAdapters() {
-        noClasses()
-                .that().resideInAPackage("org.ikigaidigital.application..")
-                .should().dependOnClassesThat().resideInAPackage("org.ikigaidigital.adapter..")
-                .check(PRODUCTION_CLASSES);
-    }
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("rules")
+  void productionCode_followsArchitectureRule(ArchRule rule) {
+    rule.check(PRODUCTION_CLASSES);
+  }
+
+  static Stream<Named<ArchRule>> rules() {
+    return Stream.of(
+        Named.of(
+            "the domain depends only on the JDK",
+            noClasses()
+                .that(DOMAIN)
+                .should()
+                .dependOnClassesThat(
+                    DescribedPredicate.not(DOMAIN.or(resideInAPackage("java.."))))),
+        Named.of(
+            "the application layer does not depend on adapters",
+            noClasses()
+                .that()
+                .resideInAPackage(APPLICATION)
+                .should()
+                .dependOnClassesThat()
+                .resideInAPackage(ADAPTERS)));
+  }
 }

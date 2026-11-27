@@ -1,15 +1,13 @@
 spring:
   application:
     name: time-deposit
-  threads:
-    # Java 21: requests run on virtual threads, so a request blocked on a JDBC call
-    # does not hold an OS thread. The connection pool still limits concurrent queries.
-    virtual:
-      enabled: true
-  datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/time_deposits}
-    username: ${DATABASE_USERNAME:postgres}
-    password: ${DATABASE_PASSWORD:postgres}
+  # No datasource defaults on purpose: without SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME
+  # and SPRING_DATASOURCE_PASSWORD the application fails at startup instead of trying
+  # localhost with a well-known password. Tests and spring-boot:test-run use Testcontainers.
+
+time-deposits:
+  balance-update:
+    batch-size: 500
 
 springdoc:
   swagger-ui:

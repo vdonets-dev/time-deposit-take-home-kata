@@ -8,8 +8,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 class DomainConfiguration {
 
-    @Bean
-    TimeDepositCalculator timeDepositCalculator() {
-        return new TimeDepositCalculator();
-    }
+  @Bean
+  TimeDepositCalculator timeDepositCalculator() {
+    return new TimeDepositCalculator();
+  }
 }
